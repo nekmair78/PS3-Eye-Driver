@@ -701,21 +701,6 @@ cmake --build build-msvc --config Release
 
 В этой среде CMake-ветка не проверялась; проверена сборка через Zig.
 
-## Проверенные результаты
-
-Камера `VID_1415&PID_2000`, сенсор `0x7721`:
-
-| Проверка | Результат |
-|---|---|
-| VGA 640×480, 60 fps (напрямую через библиотеку) | 60.02 fps, без разрывов/потерь |
-| QVGA 320×240, 187 fps | 187.34 fps |
-| QVGA, запрос 120 fps | выбран 100 fps, 99.92 fps |
-| Запись AVI MJPEG VGA 60 fps | 120 кадров / 2.0 с, `ffprobe` OK |
-| DirectShow: `ffmpeg -list_devices` | «PS3 Eye Camera» (video) |
-| DirectShow: YUY2 640×480@30, 320×240@30 | захват OK, кадры корректные |
-| DirectShow: RGB24 640×480@30 | захват OK, кадры корректные |
-| Установка/удаление через `PS3EyeSetup.exe /silent` | цикл проверен, аудио не затронуто |
-
 ## Ограничения
 
 - Windows x64; это user-mode WinUSB-драйвер, а не kernel-драйвер.
