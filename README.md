@@ -94,26 +94,6 @@ DirectShow-only устройства). В самом интерфейсе Discor
 отдельная Media Foundation-камера (в проект не входит). Встроенное приложение «Камера»
 Windows работает через Media Foundation и DirectShow-фильтр не увидит.
 
-## Состав проекта
-
-| Путь | Назначение |
-|---|---|
-| `build\PS3EyeSetup.exe` | Установщик: WinUSB-драйвер + DirectShow-фильтр (встроены внутрь) |
-| `build\ps3eye_dshow.dll` | DirectShow-фильтр «PS3 Eye Camera» (для ручной регистрации `regsvr32`) |
-| `build\ps3eye-gui.exe` | GUI: превью, настройки, снимки PNG, запись AVI |
-| `build\ps3eye-cli.exe` | CLI: `list`, `info`, `still`, `burst`, `record`, `bench` |
-| `src\dshow_filter.cpp` | Исходник DirectShow-фильтра |
-| `installer\ps3eye_setup.cpp` | Исходник установщика exe |
-| `installer\embedded_payload.hpp` | Сгенерированные встроенные данные (генерируется `tools\embed_payload.ps1`) |
-| `driver\` | `ps3eye_winusb.inf`, подписанный `ps3eye_winusb.cat`, `ps3eye_driver.cer`, `.cdf` |
-| `include\ps3eye\ps3eye.hpp` | Публичный C++ API библиотеки |
-| `src\ps3eye.cpp` | WinUSB (overlapped I/O), протокол OV534/OV772x, разбор кадров, debayer |
-| `src\image_io.*`, `src\avi_writer.*` | PNG/JPG/BMP и AVI MJPEG без внешних зависимостей |
-| `apps\ps3eye_cli.cpp`, `apps\ps3eye_gui.cpp` | CLI и GUI |
-| `scripts\build.ps1`, `CMakeLists.txt` | Сборка всего (Zig C++ или MSVC/MinGW через CMake) |
-| `scripts\install-driver.ps1`, `uninstall-driver.ps1` | Установка/удаление только WinUSB-драйвера |
-| `tools\embed_payload.ps1`, `tools\signcat.cpp` | Вспомогательные инструменты сборки/подписи |
-| `third_party\stb\stb_image_write.h` | Кодирование PNG/JPG (public domain / MIT) |
 
 ## Как это работает
 
@@ -135,28 +115,8 @@ INF/фильтре/коде, как идёт обмен с камерой и ч�
 Всё это — пользовательский WinUSB-драйвер и COM-фильтр; собственного
 kernel-драйвера (`.sys`) в проекте нет.
 
-### 1. Краткая карточка значений
 
-| Параметр | Значение |
-|---|---|
-| VID:PID камеры | `1415:2000` (Sony PlayStation Eye) |
-| Видео-интерфейс / аудио-интерфейс | `MI_00` / `MI_01` (MI_01 остаётся на `wdma_usb.inf`) |
-| Аппаратный ID видео | `USB\VID_1415&PID_2000&MI_00` |
-| Интерфейс устройства (WinUSB GUID) | `{6E3A21D4-3F5B-4C2E-9D8A-2B7C1E4F5A6D}` |
-| Класс устройства в Диспетчере | `USBDevice`, GUID `{88BAE032-5A81-49F0-BC3D-A4FF138216D6}` |
-| Bulk IN endpoint | `0x81` |
-| Проверенный сенсор | OV7721, ID `0x7721` |
-| Передача чтения / размер блока / заголовок | 65536 байт / 2048 байт / 12 байт |
-| Очередь готовых кадров | 4 кадра |
-| Таймаут чтения USB / таймаут `getFrame` по умолчанию | 500 мс / 1000 мс |
-| DirectShow CLSID фильтра | `{B3F7A1D2-6C4E-4E9A-9B2F-1C7D5A8E3F21}` |
-| Категория DirectShow | `CLSID_VideoInputDeviceCategory` = `{860BB310-5D01-11D0-BD3B-00A0C911CE86}` |
-| Имя фильтра / имя пина | `PS3 Eye Camera` / `Output` |
-| Формат по умолчанию | YUY2, 640×480, 30 fps |
-| Сертификат каталога | `CN=PS3 Eye WinUSB (self-signed)`, отпечаток `4D16783A630D16999D7AAE7CB16DB1E36699C310` |
-| Куда ставится DLL фильтра | `%ProgramFiles%\PS3Eye\ps3eye_dshow.dll` |
-
-### 2. Из чего состоит «драйвер»
+### 1. Из чего состоит «драйвер»
 
 | Файл / объект | Что это |
 |---|---|
@@ -171,7 +131,7 @@ kernel-драйвера (`.sys`) в проекте нет.
 пользовательская библиотека, которая общается с камерой через WinUSB API, плюс
 DirectShow-оболочка для обычных приложений. Ядро Windows не модифицируется.
 
-### 3. Что написано в INF (`driver\ps3eye_winusb.inf`)
+### 2. Что написано в INF (`driver\ps3eye_winusb.inf`)
 
 Файл состоит из стандартных секций:
 
@@ -209,7 +169,7 @@ Microsoft `winusb.sys` и создаёт для `MI_00` стек `\Driver\WINUSB
 уже подписанный им `.cat`. Каталог покрывает хеш INF; без доверия сертификату
 Windows откажется загрузить пакет (ошибка `0x80096019`/недоверенный корень).
 
-### 4. Что делает WinUSB-слой (`src\ps3eye.cpp`)
+### 3. Что делает WinUSB-слой (`src\ps3eye.cpp`)
 
 Основной класс — `ps3eye::Camera`; вся реализация находится в `struct Camera::Impl`.
 
@@ -261,7 +221,7 @@ Windows откажется загрузить пакет (ошибка `0x800960
 начинается с 1. `getFrame()` ждёт кадр до `timeoutMs`, забирает его из очереди
 и при необходимости конвертирует формат.
 
-### 5. Протокол OV534/OV772x: регистры и последовательность
+### 4. Протокол OV534/OV772x: регистры и последовательность
 
 Камера управляется через мост OV534 и сенсор OV772x по шине SCCB. В коде
 заданы регистры моста:
@@ -378,7 +338,7 @@ auto gain выключен, AWB включён, flip выключен, test patt
 цвета; программный flip сохраняет правильные цвета и для VGA/QVGA, и при
 тестовой таблице.
 
-### 6. Формат потока, кадры и debayer
+### 5. Формат потока, кадры и debayer
 
 Камера отдаёт сырой 8-битный Bayer. Bulk-чтение возвращает порции до 65536
 байт; внутри они разбиваются на блоки по 2048 байт (`kPayloadSize`). Каждый
@@ -410,7 +370,7 @@ grayscale использует веса 77/151/28). Выходной масси�
 921600 байт, BGRA/RGBA — 1228800 байт, Gray/Bayer — 307200 байт; для QVGA —
 в 4 раза меньше. `frame.sequence` — номер кадра.
 
-### 7. DirectShow-фильтр (`src\dshow_filter.cpp`)
+### 6. DirectShow-фильтр (`src\dshow_filter.cpp`)
 
 Фильтр — самодостаточный in-process COM-сервер (DLL), не использующий
 DirectShow BaseClasses. Экспортируются стандартные точки входа COM:
@@ -508,7 +468,7 @@ downstream вернул ошибку, поток завершается. `Stop()
 32-битных приложений нужна отдельная x86-сборка. Property pages
 (`ISpecifyPropertyPages`/`IAMVideoProcAmp`) не реализованы.
 
-### 8. Установщик `PS3EyeSetup.exe`
+### 7. Установщик `PS3EyeSetup.exe`
 
 Исходник — `installer\ps3eye_setup.cpp`; данные — в сгенерированном
 `installer\embedded_payload.hpp`. `tools\embed_payload.ps1` кодирует в Base64
@@ -574,7 +534,7 @@ SmartScreen может предупредить); драйверный `.cat` п
 должна оставаться на месте: если её удалить или переместить, фильтр перестанет
 загружаться.
 
-### 9. Скрипты установки только драйвера
+### 8. Скрипты установки только драйвера
 
 `scripts\install-driver.ps1` — альтернатива без DirectShow-фильтра. Скрипт
 сам запрашивает UAC (`Start-Process -Verb RunAs`), удаляет старые сертификаты
@@ -589,26 +549,7 @@ SmartScreen может предупредить); драйверный `.cat` п
 по subject. Эти скрипты **не** регистрируют DirectShow-фильтр — для камеры в
 Discord/OBS используйте `PS3EyeSetup.exe`.
 
-### 10. Где что лежит в исходниках
-
-| Файл | Ключевые символы и содержимое |
-|---|---|
-| `include\ps3eye\ps3eye.hpp` | Публичный API `Camera`, `Frame`, `DeviceInfo`, `Resolution`, `Format` |
-| `src\ps3eye.cpp` | `Camera::Impl`; таблицы `kRatesVga/Qvga`, `kOv534Init`, `kOv772xInit`, `kBridgeStart*`, `kSensorStart*`; `openPath`, `configurePipes`, `writeRegister/readRegister/controlTransfer`, `sccb*`, `captureLoop`, `parseTransfer/frameAdd`, `Camera::initialize/start/stop/getFrame`, `debayerRgb/debayerGray` |
-| `src\dshow_filter.cpp` | `MediaTypeEnumerator`, `PinEnumerator`, `CPS3EyeFilter`, `CPS3EyePin`, `ClassFactory`, `registerFilter`, `Dll*Server`, `rgbToYuy2`, `workerLoop` |
-| `installer\ps3eye_setup.cpp` | `installEverything`, `uninstallEverything`, `trustCertificate`, `removeOldCertificates`, `runProcess`, `windowProc`, `WinMain` |
-| `installer\embedded_payload.hpp` | Сгенерированные Base64-массивы INF/CAT/CER/DLL (не редактировать вручную) |
-| `tools\embed_payload.ps1` | Генерация `embedded_payload.hpp` из `driver\*` и `build\ps3eye_dshow.dll` |
-| `tools\signcat.cpp` | Вспомогательная подпись `.cat` через `SignerSign` с импортом PFX командой `PFXImportCertStore(..., PKCS12_NO_PERSIST_KEY)` (закрытый ключ в поставку не входит) |
-| `src\image_io.cpp` | PNG/JPG/BMP через `stb_image_write`, преобразование RGB/BGR/Alpha |
-| `src\avi_writer.cpp` | Минимальный AVI-контейнер MJPEG: RIFF/hdrl/strl/movi/idx1 |
-| `apps\ps3eye_cli.cpp` | CLI: `list`, `info`, `still`, `burst`, `record`, `bench` |
-| `apps\ps3eye_gui.cpp` | Win32-окно, превью через GDI DIB (BGR), настройки, снимки, запись AVI |
-| `scripts\build.ps1` | Сборка CLI → GUI → `ps3eye_dshow.dll` → генерация payload → `PS3EyeSetup.exe` |
-| `scripts\install-driver.ps1`, `uninstall-driver.ps1` | Установка/удаление только WinUSB-драйвера |
-| `driver\ps3eye_winusb.cdf` | Описание каталога для `makecat` (пересоздание `.cat`) |
-
-### 11. Чего в драйвере нет
+### 9. Чего в драйвере нет
 
 - Нет собственного kernel-драйвера `.sys`, нет загрузки прошивки в камеру.
 - Камера не становится UVC-устройством; для DirectShow её представляет
@@ -651,33 +592,6 @@ CLI:
 Режимы: VGA — 83, 75, 60, 50, 40, 30, 15 fps; QVGA — 290, 205, 187, 150, 137, 125, 100,
 90, 75, 60, 50, 40, 37, 30 fps. Самые высокие (VGA 83, QVGA 205/290) в PS3EYEDriver
 помечены как частично повреждённые — при артефактах берите VGA ≤ 75 или QVGA ≤ 187.
-
-## Использование библиотеки C++
-
-```cpp
-#include <ps3eye/ps3eye.hpp>
-
-using namespace ps3eye;
-
-Camera cam;
-if (!cam.open()) { /* cam.lastError() */ }
-if (!cam.initialize(Resolution::VGA, 60)) { /* ошибка */ }
-cam.setAutoGain(true);
-cam.setAutoWhiteBalance(true);
-if (!cam.start()) { /* ошибка */ }
-
-Frame frame;
-if (cam.getFrame(frame, Format::BGR, 1000)) {
-    // frame.width, frame.height, frame.data (BGR, 3 байта/пиксель)
-}
-cam.stop();
-```
-
-API: `Camera::listDevices()`, `open()/openIndex()`, `initialize(res, fps)`, `start()/stop()`,
-`getFrame(frame, format, timeoutMs)`, `setFramerate`, ручные настройки, `setRegister`/
-`getRegister`, `sensorId()`, `framesCaptured()`, `framesDropped()`. Форматы: `Bayer`, `BGR`,
-`RGB`, `BGRA`, `RGBA`, `Gray`. Объект `Camera` захватывает в собственном потоке;
-вызывайте `getFrame` из одного потока-потребителя.
 
 ## Сборка
 
