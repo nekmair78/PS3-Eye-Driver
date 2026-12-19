@@ -1,0 +1,42 @@
+; PS3 Eye (PlayStation Eye) WinUSB driver package
+; Binds WinUSB to the video interface (MI_00) of the composite device
+; USB\VID_1415&PID_2000. The audio interface (MI_01) stays on wdma_usb.inf.
+;
+; This package contains only an INF that includes the inbox winusb.inf;
+; winusb.sys itself is the Microsoft-signed driver shipped with Windows.
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGuid   = {88BAE032-5A81-49F0-BC3D-A4FF138216D6}
+Provider    = %ProviderName%
+CatalogFile = ps3eye_winusb.cat
+DriverVer   = 12/15/2026,1.0.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = PS3Eye,NTamd64
+
+[PS3Eye.NTamd64]
+%DeviceDesc% = PS3Eye_Install,USB\VID_1415&PID_2000&MI_00
+
+[PS3Eye_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[PS3Eye_Install.HW]
+Include = winusb.inf
+Needs   = WINUSB.NT.HW
+AddReg  = PS3Eye_DeviceInterface_AddReg
+
+[PS3Eye_Install.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[PS3Eye_DeviceInterface_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{6E3A21D4-3F5B-4C2E-9D8A-2B7C1E4F5A6D}"
+HKR,,DeviceInterfaceGUID,0x10000,"{6E3A21D4-3F5B-4C2E-9D8A-2B7C1E4F5A6D}"
+
+[Strings]
+ProviderName = "PS3 Eye WinUSB"
+DeviceDesc   = "PlayStation Eye Camera (WinUSB)"
